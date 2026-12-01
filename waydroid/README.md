@@ -25,22 +25,24 @@
 
 ## 安裝
 
-1. 用 Samba 或 SSH 在 `/addons/` 下建立資料夾 `waydroid`，放入：
+[![Add repository to Home Assistant](https://my.home-assistant.io/badges/supervisor_add_addon_repository.svg)](https://my.home-assistant.io/redirect/supervisor_add_addon_repository/?repository_url=https%3A%2F%2Fgithub.com%2Flolimanko%2Fhassio-addons)
+
+1. 點上方按鈕，或手動加入套件庫：
+   設定 → 附加元件 → 附加元件商店 → 右上角 ⋮ → **套件庫（Repositories）**，加入：
    ```
-   /addons/waydroid/
-   ├── config.yaml
-   ├── Dockerfile
-   ├── run.sh
-   └── README.md
+   https://github.com/lolimanko/hassio-addons
    ```
-2. 設定 → 附加元件 → 附加元件商店 → 右上角選單 → **檢查更新（Reload）**。
-3. 在「本機附加元件」中找到 **Waydroid**，點選安裝（第一次建置需要數分鐘）。
-4. 在 add-on 頁面**關閉 Protection mode（保護模式）**。
-5. 啟動 add-on。
+2. 重新整理附加元件商店，找到 **Waydroid**，點選安裝。
+   映像在你的裝置上本機建置，第一次大約需要 5–15 分鐘。
+3. 在 add-on 頁面**關閉 Protection mode（保護模式）**。
+4. 依需要調整設定（建議 Raspberry Pi 5 把 `gpu_mode` 設為 `host`），然後啟動。
 
 第一次啟動會下載 Android 映像（約 1GB），並初始化 Android 的 `/data`，大約需要 5–10 分鐘。
 
-> **注意**：`run.sh` 和 `Dockerfile` 是建置時複製進映像的。修改任何一個檔案後，都要先 Reload，再按 **Rebuild（重建）**，只按重新啟動不會生效。
+### 更新
+
+套件庫有新版本時，附加元件商店會顯示更新，按 **更新** 即可，Android 的資料會保留。
+如果商店沒有顯示新版本，可在右上角 ⋮ 選 **檢查更新**。
 
 ## 設定選項
 
