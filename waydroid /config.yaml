@@ -1,0 +1,27 @@
+name: Waydroid
+version: "0.2.6"
+slug: waydroid
+description: Run Android (Waydroid) on Home Assistant OS, viewed over VNC
+arch:
+  - aarch64
+  - amd64
+init: false
+apparmor: false
+docker_api: true
+ports:
+  5900/tcp: 5900
+  4714/tcp: 4714
+ports_description:
+  5900/tcp: VNC
+  4714/tcp: Audio stream (HTTP)
+map:
+  - addon_config:rw
+  - media:rw
+options:
+  resolution: "1280x720"
+  image_type: "VANILLA"
+  gpu_mode: "software"
+schema:
+  resolution: str
+  image_type: list(VANILLA|GAPPS)
+  gpu_mode: list(software|host)
