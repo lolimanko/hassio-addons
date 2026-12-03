@@ -1,5 +1,5 @@
 name: "Hyphanet"
-version: 0.75.1507
+version: 0.75.1507.1
 slug: "hyphanet"
 description: "Hyphanet is peer-to-peer network for
 censorship-resistant and privacy-respecting
@@ -20,7 +20,7 @@ map:
     read_only: false
   - type: ssl
     read_only: false
-image: "ghcr.io/lolimanko/{arch}-hyphanet" 
+#image: "ghcr.io/lolimanko/{arch}-hyphanet" 
 ingress: true 
 #ingress_stream: true
 #ingress_port: 80
