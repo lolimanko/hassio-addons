@@ -1,6 +1,6 @@
 name: "Stash"
 description: "Stash is a self-hosted webapp written in Go which organizes and serves your diverse content collection, catering to both your SFW and NSFW needs."
-version: "0.32.0"
+version: "0.32.0.1"
 slug: "stash"
 url: https://github.com/stashapp/stash
 init: false
@@ -37,4 +37,4 @@ schema:
   certfile: str
   keyfile: str
 panel_icon: mdi:video-box
-image: "ghcr.io/lolimanko/{arch}-stash" 
+#image: "ghcr.io/lolimanko/{arch}-stash" 
