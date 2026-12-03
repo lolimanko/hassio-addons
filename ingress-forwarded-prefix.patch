@@ -1,0 +1,155 @@
+diff --git a/hashtopolis-webui/nginx/hashtopolis.conf b/hashtopolis-webui/nginx/hashtopolis.conf
+index 474b017..5a4282c 100644
+--- a/hashtopolis-webui/nginx/hashtopolis.conf
++++ b/hashtopolis-webui/nginx/hashtopolis.conf
+@@ -133,7 +133,7 @@ server {
+   location = /index.html {
+       expires -1;
+       add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+-      sub_filter '<base href="/">'  '<base href="$http_x_ingress_path/">';
++      sub_filter '<base href="/">'  '<base href="$http_x_forwarded_prefix/">';
+   }
+ 
+   # ----------------------------
+diff --git a/hyphanet/nginx.conf b/hyphanet/nginx.conf
+index b831bb6..cc268dd 100644
+--- a/hyphanet/nginx.conf
++++ b/hyphanet/nginx.conf
+@@ -30,9 +30,9 @@ http {
+     HEAD    "";
+         
+     }
+-    #map $http_x_ingress_path $ingress_root {
++    #map $http_x_forwarded_prefix $ingress_root {
+     #""      "/";
+-    #default $http_x_ingress_path/;
++    #default $http_x_forwarded_prefix/;
+     #}
+     server {
+         listen 8099;
+@@ -43,7 +43,7 @@ http {
+             proxy_http_version 1.1;
+             proxy_set_header Content-Length $fproxy_content_length;
+             #proxy_pass_request_headers off;
+-            proxy_set_header X-Ingress-Path $http_x_ingress_path;
++            proxy_set_header X-Ingress-Path $http_x_forwarded_prefix;
+             proxy_set_header Host $host;
+             proxy_set_header X-Real-IP $remote_addr;
+             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+@@ -58,27 +58,27 @@ http {
+             sub_filter_types *;
+             sub_filter_once off;
+             proxy_set_header Accept-Encoding "";
+-            sub_filter 'src="/' 'src="$http_x_ingress_path/';
+-            sub_filter 'href="/' 'href="$http_x_ingress_path/';
+-            sub_filter 'url("/' 'url("$http_x_ingress_path/';
+-            sub_filter 'action="/' 'action="$http_x_ingress_path/';
++            sub_filter 'src="/' 'src="$http_x_forwarded_prefix/';
++            sub_filter 'href="/' 'href="$http_x_forwarded_prefix/';
++            sub_filter 'url("/' 'url("$http_x_forwarded_prefix/';
++            sub_filter 'action="/' 'action="$http_x_forwarded_prefix/';
+             
+             #頁面進度條完成自動跳轉
+-            sub_filter 'URL=/' 'URL=$http_x_ingress_path/';
+-            sub_filter 'url=/' 'url=$http_x_ingress_path/';
++            sub_filter 'URL=/' 'URL=$http_x_forwarded_prefix/';
++            sub_filter 'url=/' 'url=$http_x_forwarded_prefix/';
+             #proxy_redirect off;
+             proxy_buffering off;
+             
+-            proxy_redirect ~^(/.*)$ $http_x_forwarded_proto://$http_host$http_x_ingress_path$1;
++            proxy_redirect ~^(/.*)$ $http_x_forwarded_proto://$http_host$http_x_forwarded_prefix$1;
+             
+             add_header X-Debug-URI $request_uri always;
+-            add_header X-Debug-Ingress $http_x_ingress_path always;
++            add_header X-Debug-Ingress $http_x_forwarded_prefix always;
+             add_header X-Debug-Upstream-Location $upstream_http_location always;
+             add_header X-Debug-Host $http_host always;
+             add_header X-Debug-scheme $scheme always;
+ 
+             #修改wizard回應
+-            sub_filter 'window.location.replace("/wiz/ ")' 'window.location.replace("$http_x_ingress_path/wiz/")';
++            sub_filter 'window.location.replace("/wiz/ ")' 'window.location.replace("$http_x_forwarded_prefix/wiz/")';
+ 
+         }
+         
+@@ -98,7 +98,7 @@ http {
+ 
+             proxy_http_version 1.1;
+             
+-            proxy_set_header X-Ingress-Path $http_x_ingress_path;
++            proxy_set_header X-Ingress-Path $http_x_forwarded_prefix;
+             proxy_set_header Host $host;
+             proxy_set_header X-Real-IP $remote_addr;
+             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+diff --git a/komga/rootfs/etc/nginx/http.d/ingress.conf b/komga/rootfs/etc/nginx/http.d/ingress.conf
+index 7753cb0..f08e1ca 100644
+--- a/komga/rootfs/etc/nginx/http.d/ingress.conf
++++ b/komga/rootfs/etc/nginx/http.d/ingress.conf
+@@ -11,7 +11,7 @@ server {
+     location / {
+     
+         proxy_pass http://127.0.0.1:25600;
+-        sub_filter "window.resourceBaseUrl = '/'"  "window.resourceBaseUrl = '$http_x_ingress_path/'" ;
++        sub_filter "window.resourceBaseUrl = '/'"  "window.resourceBaseUrl = '$http_x_forwarded_prefix/'" ;
+         
+     }
+ 
+diff --git a/komga/rootfs/etc/nginx/includes/proxy_params.conf b/komga/rootfs/etc/nginx/includes/proxy_params.conf
+index 553f55e..3515865 100644
+--- a/komga/rootfs/etc/nginx/includes/proxy_params.conf
++++ b/komga/rootfs/etc/nginx/includes/proxy_params.conf
+@@ -16,7 +16,7 @@ proxy_set_header X-Real-IP $remote_addr;
+ proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+ proxy_set_header X-Forwarded-Proto $scheme;
+ 
+-proxy_set_header X-Forwarded-Prefix $http_x_ingress_path;
++proxy_set_header X-Forwarded-Prefix $http_x_forwarded_prefix;
+ 
+ client_max_body_size 0;
+ proxy_hide_header Content-Security-Policy;
+diff --git a/stash/rootfs/etc/nginx/includes/proxy_params.conf b/stash/rootfs/etc/nginx/includes/proxy_params.conf
+index 121df53..fa59a4b 100644
+--- a/stash/rootfs/etc/nginx/includes/proxy_params.conf
++++ b/stash/rootfs/etc/nginx/includes/proxy_params.conf
+@@ -17,7 +17,7 @@ proxy_set_header X-Real-IP $remote_addr;
+ proxy_set_header X-Forwarded-For $remote_addr;
+ #proxy_set_header X-Forwarded-Proto $scheme;
+ #proxy_set_header X-NginX-Proxy true;
+-proxy_set_header X-Forwarded-Prefix $http_x_ingress_path;
++proxy_set_header X-Forwarded-Prefix $http_x_forwarded_prefix;
+ 
+ client_max_body_size 0;
+ proxy_hide_header Content-Security-Policy;
+diff --git a/tribler/nginx.conf.template b/tribler/nginx.conf.template
+index 7501197..b2777bd 100644
+--- a/tribler/nginx.conf.template
++++ b/tribler/nginx.conf.template
+@@ -43,19 +43,19 @@ http {
+       proxy_read_timeout 3600s;
+ 
+       # Tribler 回傳的重新導向（例如 /ui → /ui/）也要帶上 Ingress 前綴
+-      proxy_redirect http://127.0.0.1:@INTERNAL_PORT@/ $http_x_ingress_path/;
+-      proxy_redirect / $http_x_ingress_path/;
++      proxy_redirect http://127.0.0.1:@INTERNAL_PORT@/ $http_x_forwarded_prefix/;
++      proxy_redirect / $http_x_forwarded_prefix/;
+ 
+       # 改寫頁面中的絕對路徑，加上 Ingress 前綴（text/html 預設就會處理）
+       sub_filter_once off;
+       sub_filter_types text/css application/javascript text/javascript;
+       sub_filter '<head>' '<head><script>@SHIM@</script>';
+-      sub_filter 'src="/' 'src="$http_x_ingress_path/';
+-      sub_filter 'href="/' 'href="$http_x_ingress_path/';
+-      sub_filter 'url(/' 'url($http_x_ingress_path/';
+-      sub_filter '"/ui/' '"$http_x_ingress_path/ui/';
+-      sub_filter "'/ui/" "'$http_x_ingress_path/ui/";
+-      sub_filter '`/ui/' '`$http_x_ingress_path/ui/';
++      sub_filter 'src="/' 'src="$http_x_forwarded_prefix/';
++      sub_filter 'href="/' 'href="$http_x_forwarded_prefix/';
++      sub_filter 'url(/' 'url($http_x_forwarded_prefix/';
++      sub_filter '"/ui/' '"$http_x_forwarded_prefix/ui/';
++      sub_filter "'/ui/" "'$http_x_forwarded_prefix/ui/";
++      sub_filter '`/ui/' '`$http_x_forwarded_prefix/ui/';
+     }
+   }
+ @DIRECT_SERVER@

@@ -43,19 +43,19 @@ http {
       proxy_read_timeout 3600s;
 
       # Tribler 回傳的重新導向（例如 /ui → /ui/）也要帶上 Ingress 前綴
-      proxy_redirect http://127.0.0.1:@INTERNAL_PORT@/ $http_x_ingress_path/;
-      proxy_redirect / $http_x_ingress_path/;
+      proxy_redirect http://127.0.0.1:@INTERNAL_PORT@/ $http_x_forwarded_prefix/;
+      proxy_redirect / $http_x_forwarded_prefix/;
 
       # 改寫頁面中的絕對路徑，加上 Ingress 前綴（text/html 預設就會處理）
       sub_filter_once off;
       sub_filter_types text/css application/javascript text/javascript;
       sub_filter '<head>' '<head><script>@SHIM@</script>';
-      sub_filter 'src="/' 'src="$http_x_ingress_path/';
-      sub_filter 'href="/' 'href="$http_x_ingress_path/';
-      sub_filter 'url(/' 'url($http_x_ingress_path/';
-      sub_filter '"/ui/' '"$http_x_ingress_path/ui/';
-      sub_filter "'/ui/" "'$http_x_ingress_path/ui/";
-      sub_filter '`/ui/' '`$http_x_ingress_path/ui/';
+      sub_filter 'src="/' 'src="$http_x_forwarded_prefix/';
+      sub_filter 'href="/' 'href="$http_x_forwarded_prefix/';
+      sub_filter 'url(/' 'url($http_x_forwarded_prefix/';
+      sub_filter '"/ui/' '"$http_x_forwarded_prefix/ui/';
+      sub_filter "'/ui/" "'$http_x_forwarded_prefix/ui/";
+      sub_filter '`/ui/' '`$http_x_forwarded_prefix/ui/';
     }
   }
 @DIRECT_SERVER@
