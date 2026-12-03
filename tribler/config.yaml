@@ -1,5 +1,5 @@
 name: "Tribler"
-version: "0.3.1"
+version: "0.3.1.1"
 slug: tribler
 description: "Tribler 匿名 P2P 下載器（headless + Web UI，Ingress 側邊欄，bridge 網路）"
 url: "https://github.com/Tribler/tribler"
