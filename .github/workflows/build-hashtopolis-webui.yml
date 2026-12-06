@@ -8,7 +8,7 @@ name: Build & publish hashtopolis-webui add-on
 #
 # The Angular build runs natively on the amd64 runner (the Dockerfile pins its
 # build stage to $BUILDPLATFORM); only the lightweight nginx stage is emulated
-# via QEMU for non-amd64 targets, so building all five arches stays cheap on
+# via QEMU for non-amd64 targets, so building both arches stays cheap on
 # the free tier.
 #
 # Runs only when hashtopolis-webui/config.yaml's `version:` line changes, or
@@ -86,12 +86,6 @@ jobs:
             platform: linux/amd64
           - arch: aarch64
             platform: linux/arm64
-          - arch: armv7
-            platform: linux/arm/v7
-          - arch: armhf
-            platform: linux/arm/v6
-          - arch: i386
-            platform: linux/386
     steps:
       - uses: actions/checkout@v4
 
