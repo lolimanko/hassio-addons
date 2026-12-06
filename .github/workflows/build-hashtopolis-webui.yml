@@ -6,10 +6,9 @@ name: Build & publish hashtopolis-webui add-on
 # <arch>-hashtopolis-webui:<version> when a user installs/updates the add-on,
 # so a matching version tag MUST exist on GHCR or the update fails to pull.
 #
-# The Angular build runs natively on the amd64 runner (the Dockerfile pins its
-# build stage to $BUILDPLATFORM); only the lightweight nginx stage is emulated
-# via QEMU for non-amd64 targets, so building both arches stays cheap on
-# the free tier.
+# Each arch builds on its own native runner (amd64 on ubuntu-24.04, aarch64 on
+# the free public-repo arm64 runner), so there is no QEMU emulation. The
+# Dockerfile's $BUILDPLATFORM pin is then a no-op but harmless.
 #
 # Runs only when hashtopolis-webui/config.yaml's `version:` line changes, or
 # when triggered manually.
@@ -73,7 +72,7 @@ jobs:
   build:
     needs: prepare
     if: needs.prepare.outputs.changed == 'true'
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
     permissions:
       contents: read
       packages: write
@@ -81,19 +80,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Home Assistant arch name -> Docker platform
+          # Home Assistant arch name -> Docker platform -> native runner
           - arch: amd64
             platform: linux/amd64
+            runner: ubuntu-24.04
           - arch: aarch64
             platform: linux/arm64
+            runner: ubuntu-24.04-arm
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up QEMU
-        if: matrix.platform != 'linux/amd64'
-        uses: docker/setup-qemu-action@v3
-        with:
-          platforms: all
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
