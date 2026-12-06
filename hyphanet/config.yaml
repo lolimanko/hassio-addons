@@ -22,9 +22,6 @@ map:
     read_only: false
 image: "ghcr.io/lolimanko/{arch}-hyphanet"
 ingress: true 
-#ingress_stream: true
-#ingress_port: 80
-#panel_icon: mdi:television
 options:
   http_auth: false
   ssl: false
