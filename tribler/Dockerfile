@@ -1,7 +1,9 @@
 # ---------- Stage 1: 取得原始碼並編譯 Web UI ----------
 FROM node:20-bookworm-slim AS ui
-# 建議釘選成穩定的 release tag，例如 --build-arg TRIBLER_REF=v8.0.7
-ARG TRIBLER_REF=main
+# 釘選穩定 release tag：main 的 py-ipv8 submodule 沒有 CryptoEndpoint，
+# 與 ipv8-rust-tunnels 不相容（執行期 ModuleNotFoundError:
+# ipv8.messaging.anonymization.crypto）。v8.4.3 的 py-ipv8 有此模組。
+ARG TRIBLER_REF=v8.4.3
 RUN apt-get update \
  && apt-get install -y --no-install-recommends git ca-certificates \
  && rm -rf /var/lib/apt/lists/*
