@@ -2,7 +2,7 @@
 # build (npm ci + npm run build) runs natively instead of under QEMU emulation.
 # The produced dist/ is static and architecture-independent; only the final
 # nginx stage below is built per target architecture.
-FROM --platform=$BUILDPLATFORM node:24.18-trixie AS hashtopolis-web-ui-base
+FROM --platform=$BUILDPLATFORM node:24-trixie AS hashtopolis-web-ui-base
 EXPOSE 4200
 
 # Enable possible build args for injecting user commands
