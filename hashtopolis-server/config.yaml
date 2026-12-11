@@ -1,6 +1,6 @@
 name: "hashtopolis-server"
 description: "hashtopolis-server"
-version: "1.2.0"
+version: "1.2.1"
 slug: "hashtopolis-server"
 #init: false
 #host_network: true
