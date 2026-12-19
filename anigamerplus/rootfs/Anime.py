@@ -8,6 +8,7 @@ import shutil
 import traceback
 import Config
 from curl_cffi import requests as curl_requests
+from curl_cffi.requests.exceptions import RequestException as CurlRequestException
 from Danmu import Danmu
 from bs4 import BeautifulSoup
 import re, time, os, platform, subprocess, requests, random, sys
@@ -33,14 +34,7 @@ class Anime:
         self._gost_port = str(gost_port)
 
         self._session = requests.session()
-        if 'firefox' in self._settings['ua'].lower():
-            impersonate = 'firefox'
-        else:
-            impersonate = 'chrome'
-        bf = self._settings.get('browser_fingerprint', {})
-        self._fingerprint_session = curl_requests.Session(impersonate=impersonate
-                                                          , ja3=bf.get('ja3') or None
-                                                          , akamai=bf.get('akamai') or None)
+        self.__init_fingerprint_session()
         self._title = ''
         self._sn = sn
         self._bangumi_name = ''
@@ -61,7 +55,8 @@ class Anime:
         self._proxies = {}
 
         self.season_title_filter = re.compile('第[零一二三四五六七八九十]{1,3}季$')
-        self.extra_title_filter = re.compile('\[(特別篇|中文配音)\]$')
+        self.extra_title_filter = re.compile(r'\[特別篇\]$')
+        self.chinese_dub_title_filter = re.compile(r'\[中文配音\]$')
 
         if self._settings['use_mobile_api']:
             err_print(sn, '解析模式', 'APP解析', display=False)
@@ -80,6 +75,16 @@ class Anime:
             self.__get_episode()  # 提取剧集码，str
             # 提取剧集列表，结构 {'episode': sn}，储存到 self._episode_list, sn 为 int, 考慮到 劇場版 sp 等存在, key 為 str
             self.__get_episode_list()
+
+    def __init_fingerprint_session(self):
+        if 'firefox' in self._settings['ua'].lower():
+            impersonate = 'firefox'
+        else:
+            impersonate = 'chrome'
+        bf = self._settings.get('browser_fingerprint', {})
+        self._fingerprint_session = curl_requests.Session(impersonate=impersonate
+                                                          , ja3=bf.get('ja3') or None
+                                                          , akamai=bf.get('akamai') or None)
 
     def __init_proxy(self):
         if self._settings['use_gost']:
@@ -209,30 +214,40 @@ class Anime:
                         self._episode_list[f'特別篇{_sn["episode"]}'] = int(_sn["videoSn"])
                     elif _type == '3': # 中文配音
                         self._episode_list[f'中文配音{_sn["episode"]}'] = int(_sn["videoSn"])
+                    elif _type == '5': # 中文特別篇
+                        self._episode_list[f'中文特別篇{_sn["episode"]}'] = int(_sn["videoSn"])
                     else: # 中文電影
                         self._episode_list['中文電影'] = int(_sn["videoSn"])
         else:
             try:
-                a = self._src.find('section', 'season').find_all('a')
-                p = self._src.find('section', 'season').find_all('p')
+                season_section = self._src.find('section', 'season')
                 # https://github.com/miyouzi/aniGamerPlus/issues/9
                 # 样本 https://ani.gamer.com.tw/animeVideo.php?sn=10210
                 # 20190413 动画疯将特别篇分离
-                index_counter = {}  # 记录剧集数字重复次数, 用作列表类型的索引 ('本篇', '特別篇')
-                if len(p) > 0:
-                    p = list(map(lambda x: x.contents[0], p))
-                for i in a:
-                    sn = int(i['href'].replace('?sn=', ''))
-                    ep = str(i.string)
-                    if ep not in index_counter.keys():
-                        index_counter[ep] = 0
-                    if ep in self._episode_list.keys():
-                        index_counter[ep] = index_counter[ep] + 1
-                        ep = p[index_counter[ep]] + ep
-                    self._episode_list[ep] = sn
+                # 按顺序遍历分类标题 <p> 和剧集列表 <ul>，按所属分类加前缀。
+                # 只有本篇单一分类时（如 sn=52966），页面可能只有 <ul> 而没有 <p>本篇</p>，
+                # 此时默认按本篇处理。
+                category = '本篇'
+                for child in season_section.find_all(['p', 'ul'], recursive=False):
+                    if child.name == 'p':
+                        category = child.get_text(strip=True)
+                        continue
+                    for i in child.find_all('a'):
+                        sn = int(i['href'].replace('?sn=', ''))
+                        ep = str(i.string)
+                        if category == '本篇':
+                            self._episode_list[ep] = sn
+                        else:
+                            self._episode_list[category + ep] = sn
             except AttributeError:
                 # 当只有一集时，不存在剧集列表，self._episode_list 只有本身
                 self._episode_list[self._episode] = self._sn
+
+        if not self._settings.get('download_chinese_dub', True):
+            # 按配置跳过中文配音（含中文電影、中文特別篇）剧集
+            for ep in list(self._episode_list.keys()):
+                if '中文配音' in ep or '中文電影' in ep or '中文特別篇' in ep:
+                    del self._episode_list[ep]
 
     def __init_header(self):
         # 伪装为浏览器
@@ -287,9 +302,12 @@ class Anime:
                     f = self._fingerprint_session.get(req, headers=current_header, cookies=cookies, timeout=10, proxies=proxies)
                 else:
                     f = self._session.get(req, headers=current_header, cookies=cookies, timeout=10)
-            except requests.exceptions.RequestException as e:
+            except (requests.exceptions.RequestException, CurlRequestException) as e:
                 if error_cnt >= max_retry >= 0:
                     raise TryTooManyTimeError('任務狀態: sn=' + str(self._sn) + ' 请求失败次数过多！请求链接：\n%s' % req)
+                if verify_fingerprint:
+                    # 重置会话，避免复用失败的 TLS 连接状态
+                    self.__init_fingerprint_session()
                 err_detail = 'ERROR: 请求失败！except：\n' + str(e) + '\n3s后重试(最多重试' + str(max_retry) + '次)'
                 if show_fail:
                     err_print(self._sn, '任務狀態', err_detail)
@@ -571,12 +589,15 @@ class Anime:
             # 適配 PLEX 命名規則
             season = re.findall(self.season_title_filter, self._bangumi_name_orig)
             extra = re.findall(self.extra_title_filter, self._bangumi_name_orig)
+            chinese_dub = re.findall(self.chinese_dub_title_filter, self._bangumi_name_orig)
             if season:
                 season_num_string = ''.join(season).replace('第','').replace('季','')
                 season_num = self.get_season_num(season_num_string)
                 episode = '[S' + str(season_num).zfill(self._settings['zerofill']) + 'E' + episode + ']'
+            elif chinese_dub:
+                episode = '[E' + episode + ']' # do not classify season if the bangumi type is "中文配音"
             elif extra:
-                episode = '[E' + episode + ']' # do not classify season if the bangumi type is "特別篇" or "中文配音"
+                episode = '[E' + episode + ']' # do not classify season if the bangumi type is "特別篇"
             elif episode == "電影":
                 episode = '[' + episode + ']' # there is no episode num for "電影"
             else:
@@ -920,16 +941,21 @@ class Anime:
             if self._settings['classify_season']:  # 控制是否建立番剧季度子文件夹
                 season = re.findall(self.season_title_filter, self._bangumi_name_orig)
                 extra = re.findall(self.extra_title_filter, self._bangumi_name_orig)
+                chinese_dub = re.findall(self.chinese_dub_title_filter, self._bangumi_name_orig)
                 if season:
                     season_num_string = ''.join(season).replace('第','').replace('季','')
                     season_num = self.get_season_num(season_num_string)
                     root_bangumi_dir = self._bangumi_name_orig.replace(str(season[0]),'') # remove season name for bangumi root dir
                     root_bangumi_dir = "".join(root_bangumi_dir.rstrip()) # remove tail space if exists
                     sub_dir = "Season "+str(season_num) # add season sub folder
-                elif extra:
-                    root_bangumi_dir = self._bangumi_name_orig.replace("["+str(extra[0])+"]",'') # remove extra name for bangumi root dir
+                elif chinese_dub:
+                    root_bangumi_dir = self._bangumi_name_orig.replace("[中文配音]",'') # remove 中文配音 for bangumi root dir
                     root_bangumi_dir = "".join(root_bangumi_dir.rstrip()) # remove tail space if exists
-                    sub_dir = "Specials" # add special sub folder if the bangumi type is "特別篇" or "中文配音"
+                    sub_dir = "ChineseDub" # add chinese dub sub folder if the bangumi type is "中文配音"
+                elif extra:
+                    root_bangumi_dir = self._bangumi_name_orig.replace(str(extra[0]), '') # remove extra name for bangumi root dir
+                    root_bangumi_dir = "".join(root_bangumi_dir.rstrip()) # remove tail space if exists
+                    sub_dir = "Specials" # add special sub folder if the bangumi type is "特別篇"
                 elif self.get_episode() == "電影":
                     root_bangumi_dir = self._bangumi_name_orig.replace("[電影]",'') # remove 電影 for bangumi root dir
                     sub_dir = "Movie" # add movie sub folder if the bangumi type is "電影"
