@@ -2,7 +2,7 @@ ARG BUILD_FROM=ghcr.io/hassio-addons/base:21.0.0
 # hadolint ignore=DL3006
 FROM ${BUILD_FROM}
 
-ARG STASH_VERSION=v0.32.0
+ARG STASH_VERSION=v0.32.1
 
 
 RUN apk add --no-cache \
