@@ -50,11 +50,6 @@ else
     echo "entrypoint: SSL disabled"
 fi
 
-# Render the ingress launcher page (its link scheme follows the ssl option).
-if [ "${ssl}" = "true" ]; then DIRECT_SCHEME=https; else DIRECT_SCHEME=http; fi
-sed -e "s/##DIRECT_SCHEME##/${DIRECT_SCHEME}/g" -e "s/##DIRECT_PORT##/8888/g" \
-    /opt/freenet-ingress/ingress.html.tmpl > /opt/freenet-ingress/ingress.html
-
 nginx -v
 nginx -t
 nginx
