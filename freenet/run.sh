@@ -3,6 +3,10 @@ set -e
 
 # =====================================================================
 # Freenet node launcher (runs as the unprivileged `freenet` user)
+#
+# Add-on options are read by the entrypoint (as root) and passed in via
+# the environment (NETWORK_PORT, ALLOWED_HOST), because /data/options.json
+# is not readable by this unprivileged user.
 # =====================================================================
 
 FREENET_DATA="${FREENET_DATA:-/config}"
@@ -18,13 +22,14 @@ WS_API_PORT=7509
 # the hostname. Keep in sync with config.yaml's `ports:` mapping.
 DIRECT_PORT=8888
 
-# P2P network (UDP) port. Overridable from the add-on options.
-NETWORK_PORT="$(jq -r '.network_port // 31337' /data/options.json 2>/dev/null || echo 31337)"
+# P2P network (UDP) port (from the add-on options, via the entrypoint).
+NETWORK_PORT="${NETWORK_PORT:-31337}"
 if ! [[ "${NETWORK_PORT}" =~ ^[0-9]+$ ]]; then
     NETWORK_PORT=31337
 fi
 
-# External host(s) you reach the node at, e.g. "buvi.duckdns.org".
+# External host(s) you reach the node at, e.g. "buvi.duckdns.org"
+# (from the add-on options, via the entrypoint).
 #
 # The node validates the browser's Host header AND the dapp WebSocket Origin
 # against this allowlist, matching the FULL "host:port" string. The port a
@@ -36,7 +41,7 @@ fi
 # localhost and LAN IPs are always accepted by the node, so they need no entry,
 # and HAOS ingress reaches the node over loopback, so ingress needs no entry
 # either - it keeps working alongside direct access.
-ALLOWED_HOST_OPT="$(jq -r '.allowed_host // ""' /data/options.json 2>/dev/null || echo "")"
+ALLOWED_HOST_OPT="${ALLOWED_HOST:-}"
 
 CONFIG_DIR="${FREENET_DATA}"
 DATA_DIR="${FREENET_DATA}/data"
