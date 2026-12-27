@@ -11,17 +11,26 @@ apps.
 
 ## Accessing the node
 
-1. Start the add-on and wait ~1 minute while it connects to the network.
-2. Open the **Web UI** (ingress) — this shows the node **dashboard** with
-   its status and peer connections.
-
-The ingress Web UI is **dashboard-only**. Dapps (River, etc.) build their
-own URLs and WebSockets in JavaScript, which can't be rewritten under the
-ingress path prefix — so **use the direct port for dapps**:
+Use the **direct port** — this is the real entry point and gives full access
+to the node dashboard, dapps (River, etc.), `fdev` and the WebSocket API:
 
 ```
 http://homeassistant.local:8888/
 ```
+
+(or your own hostname, e.g. `http://buvi.duckdns.org:8888/` — remember to set
+`allowed_host`, see below.)
+
+### Why not ingress?
+
+The Home Assistant **ingress** Web UI entry opens a small launcher that links
+to the direct port above — it does **not** embed the UI. The Freenet web UI
+must be served at the **root** of an origin: the node builds absolute URLs
+(`/v1/...`, `/permission/...`, `/dashboard-assets/`), scopes its auth cookie
+and service worker to `/`, and serves dapps in a sandboxed (origin `null`)
+iframe. `freenet-core` has no base-path option, so it can't run under ingress's
+`/api/hassio_ingress/<token>/` path prefix. The launcher keeps the ingress
+sidebar entry useful instead of showing a blank page.
 
 ## Running dapps (important): `allowed_host`
 

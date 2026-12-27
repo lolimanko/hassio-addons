@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Freenet</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+         background: #0b0f20; color: #e8ecf5; margin: 0;
+         min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+  .card { max-width: 480px; padding: 2.5rem 2rem; text-align: center; }
+  h1 { font-size: 1.6rem; font-weight: 650; margin: 0 0 .25rem; }
+  p  { color: #9fb0d0; line-height: 1.55; font-size: .95rem; }
+  a.btn { display: inline-block; margin: 1.25rem 0 .5rem; padding: .85rem 1.5rem;
+          background: #2f7bff; color: #fff; border-radius: 10px; font-weight: 650;
+          text-decoration: none; }
+  a.btn:hover { background: #4a8dff; }
+  code { background: #19203a; padding: .15rem .45rem; border-radius: 6px; font-size: .85rem;
+         word-break: break-all; }
+  .u { margin-top: 1rem; font-size: .85rem; color: #7f90b4; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <h1>⚡ Freenet</h1>
+    <p>The Freenet node is running. Its web UI must be served at the root of an
+       origin, which Home Assistant's ingress path prefix can't provide, so open
+       it on the add-on's direct port instead:</p>
+    <a class="btn" id="open" target="_blank" rel="noopener">Open Freenet Web UI ↗</a>
+    <div class="u" id="url"></div>
+  </div>
+  <script>
+    (function () {
+      var scheme = "##DIRECT_SCHEME##";      // http or https (set from the ssl option)
+      var port   = "##DIRECT_PORT##";        // direct host port (config.yaml)
+      var url = scheme + "://" + location.hostname + ":" + port + "/";
+      var a = document.getElementById("open");
+      a.href = url;
+      document.getElementById("url").innerHTML =
+        "or open <code>" + url + "</code> yourself";
+    })();
+  </script>
+</body>
+</html>

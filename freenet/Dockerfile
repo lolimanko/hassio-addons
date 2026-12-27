@@ -73,6 +73,7 @@ COPY --from=builder /out/freenet /usr/local/bin/freenet
 COPY nginx.conf /etc/nginx/nginx.conf
 COPY run.sh /usr/local/bin/run.sh
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY ingress.html /opt/freenet-ingress/ingress.html.tmpl
 
 RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/run.sh /usr/local/bin/freenet
 
