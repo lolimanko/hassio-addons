@@ -1,5 +1,5 @@
 name: "Freenet"
-version: 1.0.0
+version: 1.0.0.1
 slug: "freenet"
 description: "Freenet (freenet.org) - a fully decentralized,
 peer-to-peer platform for censorship-resistant apps and
@@ -29,12 +29,14 @@ image: "ghcr.io/lolimanko/{arch}-freenet"
 ingress: true
 options:
   network_port: 31337
+  allowed_host: ""
   http_auth: false
   ssl: false
   certfile: fullchain.pem
   keyfile: privkey.pem
 schema:
   network_port: int
+  allowed_host: "str?"
   http_auth: bool
   auth_user: "str?"
   auth_pass: "str?"

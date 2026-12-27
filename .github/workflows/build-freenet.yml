@@ -6,10 +6,15 @@ name: Build & publish freenet add-on
 # ghcr.io/lolimanko/<arch>-freenet:<version> when a user installs/updates the
 # add-on, so a matching version tag MUST exist on GHCR or the update fails.
 #
-# The add-on version (config.yaml `version:`) is both the image tag AND the
-# pinned upstream freenet-core release: it is passed to the Dockerfile as the
-# FREENET_VERSION build-arg, so bumping config.yaml's version is all that is
-# needed to ship a new freenet-core release.
+# Versioning: config.yaml's `version:` is the ADD-ON version (image tag + what
+# drives HA's "update available"). The pinned upstream freenet-core release is
+# its first three dot-components, so:
+#   1.0.0    -> freenet-core v1.0.0
+#   1.0.0.1  -> freenet-core v1.0.0, add-on rebuild 1  (ship add-on-only fixes
+#               without changing the upstream binary; 4-part so HA sees it as
+#               newer, unlike a semver "-1" prerelease which sorts lower)
+#   1.0.1    -> freenet-core v1.0.1
+# The derived upstream version is passed to the Dockerfile as FREENET_VERSION.
 #
 # Each arch builds on its own native runner (amd64 on ubuntu-24.04, aarch64 on
 # the free public-repo arm64 runner), so there is no QEMU emulation.
@@ -40,6 +45,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.v.outputs.version }}
+      freenet_version: ${{ steps.v.outputs.freenet_version }}
       changed: ${{ steps.v.outputs.changed }}
     steps:
       - uses: actions/checkout@v4
@@ -51,8 +57,11 @@ jobs:
           set -euo pipefail
           cfg="${ADDON_DIR}/config.yaml"
           version="$(grep -E '^version:' "$cfg" | head -1 | sed -E 's/^version:[[:space:]]*"?([^"[:space:]]+)"?.*$/\1/')"
+          # Upstream freenet-core release = first three dot-components.
+          freenet_version="$(echo "$version" | cut -d. -f1-3)"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "Add-on version: $version"
+          echo "freenet_version=$freenet_version" >> "$GITHUB_OUTPUT"
+          echo "Add-on version: $version (freenet-core v$freenet_version)"
 
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
@@ -113,7 +122,7 @@ jobs:
           platforms: ${{ matrix.platform }}
           push: true
           build-args: |
-            FREENET_VERSION=${{ needs.prepare.outputs.version }}
+            FREENET_VERSION=${{ needs.prepare.outputs.freenet_version }}
           # Plain single-arch image (no attestation index) so Home Assistant
           # pulls it reliably.
           provenance: false

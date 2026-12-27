@@ -15,25 +15,45 @@ apps.
 2. Open the **Web UI** (ingress) — this shows the node **dashboard** with
    its status and peer connections.
 
-For **dapps**, the **`fdev`** tool, or the raw WebSocket client API, use the
-direct port instead (ingress rewrites paths and is best for the dashboard):
+The ingress Web UI is **dashboard-only**. Dapps (River, etc.) build their
+own URLs and WebSockets in JavaScript, which can't be rewritten under the
+ingress path prefix — so **use the direct port for dapps**:
 
 ```
 http://homeassistant.local:8888/
 ```
 
+## Running dapps (important): `allowed_host`
+
+The node derives its browser security policy (CSP) and validates each dapp's
+WebSocket from the **`Host` header** of your request. So when you reach the
+node over a **hostname** (a DuckDNS domain, a custom domain, anything that
+isn't `localhost` or a LAN IP), you must list that hostname **with the port
+you connect on** in the `allowed_host` option — otherwise the browser blocks
+the dapp's scripts and the `/permission/events/ws` socket.
+
+Examples (`allowed_host`):
+
+```
+buvi.duckdns.org:8888
+```
+
+- Match it **exactly** to what's in your browser's address bar, port included
+  (`:8888` for the default direct port; `:443` has no suffix — just the host).
+- Several? Separate with spaces or commas: `buvi.duckdns.org:8888, myhost:8888`
+- **LAN IPs** (`192.168.x.x:8888`) and `localhost` are accepted automatically
+  — no need to list them.
+
 ## Ports
 
 | Port | Purpose |
 |------|---------|
-| `8888/tcp` (host) | Direct access to the node dashboard / client API |
+| `8888/tcp` (host) | Direct access to the node dashboard / client API / dapps |
 | `31337/udp` | Freenet P2P network listener |
 
 Forwarding `31337/udp` on your router improves connectivity and lets your
 node accept inbound peer connections, but it is **not required** — the node
-also works outbound-only behind NAT.
-
-The port can be changed in the add-on **Configuration** tab (`network_port`).
+also works outbound-only behind NAT. The port is configurable (`network_port`).
 
 ## Data persistence
 
@@ -46,24 +66,30 @@ All node data (config, keys, contract store, gateway cache) is stored in:
 Consider disabling this add-on's folder in Home Assistant backups to keep
 backup size down, as the contract store can grow.
 
-## Updating
+## Updating & versioning
 
 This add-on ships a **pinned** `freenet-core` release and has the node's
 auto-update **disabled** (an immutable container can't update itself without
-crash-looping). To update:
+crash-looping).
 
-- Bump the `version:` in `freenet/config.yaml` to the desired `freenet-core`
-  release (e.g. `1.0.1`). The CI workflow rebuilds the images and Home
-  Assistant offers the update.
+The add-on `version:` in `config.yaml` encodes both things:
 
-Because Freenet ships protocol updates fairly often, it's worth keeping the
-pinned version reasonably current.
+- `1.0.0` → freenet-core **v1.0.0**
+- `1.0.0.1` → freenet-core **v1.0.0**, add-on rebuild **1** (ship add-on-only
+  fixes without changing the binary — the 4th part keeps Home Assistant
+  seeing it as newer)
+- `1.0.1` → freenet-core **v1.0.1**
+
+Bump it to the release you want; CI rebuilds the images and HA offers the
+update. Freenet ships protocol updates fairly often, so keep it reasonably
+current.
 
 ## Options
 
 | Option | Default | Description |
 |--------|---------|-------------|
 | `network_port` | `31337` | UDP port for the P2P network listener |
+| `allowed_host` | — | External host(s), with port, you reach the node at (see above) |
 | `http_auth` | `false` | Require HTTP basic auth on the direct (8888) port |
 | `auth_user` / `auth_pass` | — | Credentials when `http_auth` is on |
 | `ssl` | `false` | Serve the direct port over HTTPS |
