@@ -28,21 +28,24 @@ http://homeassistant.local:8888/
 The node derives its browser security policy (CSP) and validates each dapp's
 WebSocket from the **`Host` header** of your request. So when you reach the
 node over a **hostname** (a DuckDNS domain, a custom domain, anything that
-isn't `localhost` or a LAN IP), you must list that hostname **with the port
-you connect on** in the `allowed_host` option — otherwise the browser blocks
-the dapp's scripts and the `/permission/events/ws` socket.
+isn't `localhost` or a LAN IP), list that hostname in the `allowed_host`
+option — otherwise the browser blocks the dapp's scripts and the
+`/permission/events/ws` socket.
 
-Examples (`allowed_host`):
+Just the **hostname**, no port needed:
 
 ```
-buvi.duckdns.org:8888
+buvi.duckdns.org
 ```
 
-- Match it **exactly** to what's in your browser's address bar, port included
-  (`:8888` for the default direct port; `:443` has no suffix — just the host).
-- Several? Separate with spaces or commas: `buvi.duckdns.org:8888, myhost:8888`
-- **LAN IPs** (`192.168.x.x:8888`) and `localhost` are accepted automatically
-  — no need to list them.
+- The add-on registers the right port variants for you (the direct `:8888`
+  port and the bare host), so you don't have to type the port.
+- Several? Separate with spaces or commas: `buvi.duckdns.org, myhost`
+- Front it with your own reverse proxy on a non-standard port? Then give the
+  explicit `host:port` as well (e.g. `buvi.duckdns.org:9443`).
+- **LAN IPs** (`192.168.x.x`) and `localhost` are accepted automatically — no
+  need to list them, and **HAOS ingress keeps working** regardless (it reaches
+  the node over loopback), so ingress and direct access work at the same time.
 
 ## Ports
 
@@ -89,7 +92,7 @@ current.
 | Option | Default | Description |
 |--------|---------|-------------|
 | `network_port` | `31337` | UDP port for the P2P network listener |
-| `allowed_host` | — | External host(s), with port, you reach the node at (see above) |
+| `allowed_host` | — | External hostname(s) you reach the node at, e.g. `buvi.duckdns.org` (no port needed; see above) |
 | `http_auth` | `false` | Require HTTP basic auth on the direct (8888) port |
 | `auth_user` / `auth_pass` | — | Credentials when `http_auth` is on |
 | `ssl` | `false` | Serve the direct port over HTTPS |

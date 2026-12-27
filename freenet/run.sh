@@ -13,27 +13,48 @@ FREENET_DATA="${FREENET_DATA:-/config}"
 WS_API_ADDRESS="127.0.0.1"
 WS_API_PORT=7509
 
+# External host port of the direct listener (config.yaml maps 80/tcp -> 8888).
+# Used to auto-expand a port-less allowed_host entry so users can type just
+# the hostname. Keep in sync with config.yaml's `ports:` mapping.
+DIRECT_PORT=8888
+
 # P2P network (UDP) port. Overridable from the add-on options.
 NETWORK_PORT="$(jq -r '.network_port // 31337' /data/options.json 2>/dev/null || echo 31337)"
 if ! [[ "${NETWORK_PORT}" =~ ^[0-9]+$ ]]; then
     NETWORK_PORT=31337
 fi
 
-# External host(s) you reach the node at, e.g. "buvi.duckdns.org:8888".
-# The node derives its Content-Security-Policy and validates the WebSocket
-# Origin/Host from the incoming Host header, so any hostname you use (other
-# than localhost / a LAN IP, which are accepted automatically) MUST be listed
-# here with the port you connect on, or the dapp scripts and the
-# /permission/events/ws WebSocket are blocked. Space- or comma-separated.
+# External host(s) you reach the node at, e.g. "buvi.duckdns.org".
+#
+# The node validates the browser's Host header AND the dapp WebSocket Origin
+# against this allowlist, matching the FULL "host:port" string. The port a
+# browser sends depends on how you connect, so for each entry we register
+# several forms automatically, meaning you can enter a bare hostname:
+#   - the entry as given
+#   - with the direct host port (:8888)  -> http://host:8888 direct access
+#   - without any port                   -> access on :80/:443 via a proxy
+# localhost and LAN IPs are always accepted by the node, so they need no entry,
+# and HAOS ingress reaches the node over loopback, so ingress needs no entry
+# either - it keeps working alongside direct access.
 ALLOWED_HOST_OPT="$(jq -r '.allowed_host // ""' /data/options.json 2>/dev/null || echo "")"
 
 CONFIG_DIR="${FREENET_DATA}"
 DATA_DIR="${FREENET_DATA}/data"
 
 EXTRA_ARGS=()
+add_allowed() { EXTRA_ARGS+=(--allowed-host "$1"); }
+
 if [ -n "${ALLOWED_HOST_OPT}" ]; then
     for h in $(echo "${ALLOWED_HOST_OPT}" | tr ',' ' '); do
-        [ -n "$h" ] && EXTRA_ARGS+=(--allowed-host "$h")
+        [ -z "$h" ] && continue
+        add_allowed "$h"
+        if [[ "$h" =~ :[0-9]+$ ]]; then
+            # Explicit port given -> also register the bare host.
+            add_allowed "${h%:*}"
+        else
+            # Bare host -> also register it on the direct host port.
+            add_allowed "${h}:${DIRECT_PORT}"
+        fi
     done
 fi
 
@@ -45,7 +66,11 @@ echo "Config dir:    ${CONFIG_DIR}"
 echo "Data dir:      ${DATA_DIR}"
 echo "WS API:        ${WS_API_ADDRESS}:${WS_API_PORT} (loopback, behind nginx)"
 echo "Network port:  ${NETWORK_PORT}/udp"
-echo "Allowed hosts: ${ALLOWED_HOST_OPT:-<localhost / LAN only>}"
+if [ ${#EXTRA_ARGS[@]} -gt 0 ]; then
+    echo "Allowed hosts: ${EXTRA_ARGS[*]}"
+else
+    echo "Allowed hosts: <localhost / LAN / ingress only>"
+fi
 echo "========================================"
 
 mkdir -p "${CONFIG_DIR}" "${DATA_DIR}"
