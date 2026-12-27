@@ -21,17 +21,29 @@ http://homeassistant.local:8888/
 (or your own hostname, e.g. `http://buvi.duckdns.org:8888/` — remember to set
 `allowed_host`, see below.)
 
-### Ingress
+### Ingress vs. direct — which to use
 
-The Home Assistant **ingress** Web UI works for the **dashboard and loading
-apps**: nginx rewrites the node's root-absolute URLs (`/v1/...`,
-`/permission/...`, `/dashboard-assets/`) and its auth-cookie path to carry the
-ingress path prefix.
+| | Home Assistant **ingress** (Web UI button) | **Direct** port `:8888` |
+|---|---|---|
+| Node **dashboard** | ✅ works | ✅ works |
+| Contract **apps** (River, etc.) | ❌ not supported | ✅ fully works |
 
-One known limitation: the node's `/permission/*` endpoints additionally require
-the request `Origin` to match its `Host`, which the ingress proxy can't satisfy
-over loopback — so **permission prompts (approve/deny dialogs) may not appear
-through ingress**. For the full permission flow, use the direct port.
+**Use the direct port for apps.** Contract apps can't run through HA ingress,
+and this is a hard limitation of how the apps are built, not something the
+add-on can work around:
+
+- Each app runs in an **origin-isolated sandbox** (`sandbox` without
+  `allow-same-origin`), so its requests have no origin and **HA's own ingress
+  layer rejects them (401)** before they ever reach the add-on.
+- The app's WASM **injects absolute, origin-root asset URLs** (`/v1/contract/
+  web/<key>/assets/...`) at runtime and **registers its own service worker** —
+  both assume the app owns the origin root, and neither can be rewritten by a
+  reverse proxy (absolute paths ignore `<base>`; runtime-injected DOM is invisible
+  to nginx `sub_filter`).
+
+Fully supporting apps over ingress would require upstream `freenet-core`/app
+support for serving under a base path. Until then: **dashboard → ingress,
+apps → direct.**
 
 ## Running dapps (important): `allowed_host`
 
